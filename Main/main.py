@@ -19,3 +19,32 @@ def main():
         clear(); logo()
         if current is None:
             print("\n  1) Register")
+            print("  2) Log in")
+            print("  0) Exit")
+            choice = input("\n> ").strip()
+            if   choice == "1": accounts.register(conn)
+            elif choice == "2": current = accounts.login(conn)
+            elif choice == "0": break
+            else: print("Invalid option.")
+        else:
+            print(f"\n  Logged in as {current}")
+            print("  3) My addresses")
+            print("  4) My credit cards")
+            print("  5) Search flights & book")
+            print("  6) My bookings")
+            print("  9) Log out")
+            print("  0) Exit")
+            choice = input("\n> ").strip()
+            if   choice == "3": profile.addresses_menu(conn, current)
+            elif choice == "4": profile.cards_menu(conn, current)
+            elif choice == "5": search.run(conn, current)
+            elif choice == "6": bookings.menu(conn, current)
+            elif choice == "9": current = None
+            elif choice == "0": break
+            else: print("Invalid option. Please try again.")
+        pause()
+    conn.close()
+    print("Goodbye. Have a nice day!")
+
+
+#done with main for now
