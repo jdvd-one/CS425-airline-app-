@@ -1,0 +1,47 @@
+BEGIN;
+
+INSERT INTO Airport (iata_location, name, country, state) VALUES
+    ('ORD','O''Hare International','USA','IL'),
+    ('ATL','Hartsfield-Jackson','USA','GA'),
+    ('JFK','John F. Kennedy','USA','NY'),
+    ('LAX','Los Angeles Intl','USA','CA'),
+    ('LHR','Heathrow','UK',NULL);
+
+INSERT INTO Airline (code, name, country_of_origin) VALUES
+    ('AA','American Airlines','USA'),
+    ('DL','Delta Air Lines','USA');
+
+-- Flights (all 2026-12-01 unless noted). first_capacity, economy_capacity last.
+INSERT INTO Flight VALUES
+    ('AA',101,'2026-12-01','ORD','ATL','2026-12-01 08:00','2026-12-01 10:30', 1,50),
+    ('AA',202,'2026-12-01','ATL','JFK','2026-12-01 11:30','2026-12-01 13:30',10,50),
+    ('AA',404,'2026-12-01','ATL','JFK','2026-12-01 10:40','2026-12-01 12:40',10,50), -- 10-min layover: INVALID
+    ('AA',707,'2026-12-01','ATL','JFK','2026-12-01 13:00','2026-12-01 15:00',10,50), -- 2.5h layover: VALID, pricier
+    ('DL',303,'2026-12-01','ORD','LAX','2026-12-01 09:00','2026-12-01 11:00', 5,50);
+
+-- Two prices per flight (First > Economy).
+INSERT INTO Price VALUES
+    ('AA',101,'2026-12-01','Economy',120),('AA',101,'2026-12-01','First',400),
+    ('AA',202,'2026-12-01','Economy',150),('AA',202,'2026-12-01','First',500),
+    ('AA',404,'2026-12-01','Economy',150),('AA',404,'2026-12-01','First',500),
+    ('AA',707,'2026-12-01','Economy',200),('AA',707,'2026-12-01','First',650),
+    ('DL',303,'2026-12-01','Economy',180),('DL',303,'2026-12-01','First',550);
+
+-- these are test customers, each with one address and one card.
+INSERT INTO Customer (email, name, home_airport) VALUES
+    ('alice@test.com','Alice Alpha','ORD'),
+    ('bob@test.com','Bob Beta','JFK');
+
+INSERT INTO Address VALUES
+    ('alice@test.com',1,'1 Main St','Chicago','IL','60601','USA'),
+    ('bob@test.com',  1,'2 Park Ave','New York','NY','10001','USA');
+
+INSERT INTO CreditCard VALUES
+    ('4111111111111111','Alice Alpha','alice@test.com',1),
+    ('4222222222222222','Bob Beta','bob@test.com',1);
+
+-- adding in one existing booking so "My bookings" has data to test with specifically for alice (Alice, AA101 Economy).
+INSERT INTO Booking (customer_email) VALUES ('alice@test.com');          -- booking_id = 1
+INSERT INTO Booking_flight VALUES (1,'AA',101,'2026-12-01','Economy','4111111111111111');
+
+COMMIT;

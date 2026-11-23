@@ -1,0 +1,131 @@
+DROP VIEW  IF EXISTS available_seats CASCADE;
+DROP TABLE IF EXISTS Booking_flight CASCADE;
+DROP TABLE IF EXISTS Booking        CASCADE;
+DROP TABLE IF EXISTS Price          CASCADE;
+DROP TABLE IF EXISTS Flight         CASCADE;
+DROP TABLE IF EXISTS CreditCard     CASCADE;
+DROP TABLE IF EXISTS Address        CASCADE;
+DROP TABLE IF EXISTS Customer       CASCADE;
+DROP TABLE IF EXISTS Airline        CASCADE;
+DROP TABLE IF EXISTS Airport        CASCADE;
+
+CREATE TABLE Airport (
+    iata_location CHAR(3)      PRIMARY KEY,
+    name          VARCHAR(100) NOT NULL,
+    country       VARCHAR(60)  NOT NULL,
+    state         VARCHAR(60),                       -- NULL outside US/Canada
+    CONSTRAINT ck_airport_iata_len CHECK (char_length(iata_location) = 3)
+);
+
+CREATE TABLE Airline (
+    code              CHAR(2)      PRIMARY KEY,
+    name              VARCHAR(100) NOT NULL,
+    country_of_origin VARCHAR(60)  NOT NULL,
+    CONSTRAINT ck_airline_code_len CHECK (char_length(code) = 2)
+);
+
+CREATE TABLE Customer (
+    email        VARCHAR(254) PRIMARY KEY,
+    name         VARCHAR(100) NOT NULL,
+    home_airport CHAR(3)      NOT NULL REFERENCES Airport(iata_location)
+);
+
+CREATE TABLE Address (
+    customer_email VARCHAR(254) NOT NULL REFERENCES Customer(email)
+    address_id     INTEGER      NOT NULL,
+    street         VARCHAR(120) NOT NULL,
+    city           VARCHAR(60)  NOT NULL,
+    state          VARCHAR(60),
+    zipcode        VARCHAR(12)  NOT NULL,
+    country        VARCHAR(60)  NOT NULL,
+    PRIMARY KEY (customer_email, address_id)
+);
+
+CREATE TABLE CreditCard (
+    card_number        VARCHAR(19)  PRIMARY KEY,
+    cardholder_name    VARCHAR(100) NOT NULL,
+    customer_email     VARCHAR(254) NOT NULL REFERENCES Customer(email)
+                                    ON UPDATE CASCADE ON DELETE CASCADE,
+    billing_address_id INTEGER      NOT NULL,
+    FOREIGN KEY (customer_email, billing_address_id)
+        REFERENCES Address(customer_email, address_id)
+);
+
+CREATE TABLE Flight (
+    airline_code        CHAR(2)   NOT NULL REFERENCES Airline(code)
+    flight_number       INTEGER   NOT NULL,
+    flight_date         DATE      NOT NULL,
+    departure_airport   CHAR(3)   NOT NULL REFERENCES Airport(iata_location),
+    destination_airport CHAR(3)   NOT NULL REFERENCES Airport(iata_location),
+    departure_time      TIMESTAMP NOT NULL,
+    arrival_time        TIMESTAMP NOT NULL,
+    first_capacity      INTEGER   NOT NULL,
+    economy_capacity    INTEGER   NOT NULL,
+    PRIMARY KEY (airline_code, flight_number, flight_date),
+    CONSTRAINT ck_flight_diff_airports CHECK (departure_airport <> destination_airport),
+    CONSTRAINT ck_flight_times         CHECK (arrival_time > departure_time),
+    CONSTRAINT ck_flight_first_cap     CHECK (first_capacity   >= 0),
+    CONSTRAINT ck_flight_econ_cap      CHECK (economy_capacity >= 0)
+);
+
+CREATE TABLE Price (
+    airline_code  CHAR(2)       NOT NULL,
+    flight_number INTEGER       NOT NULL,
+    flight_date   DATE          NOT NULL,
+    class         VARCHAR(7)    NOT NULL,
+    amount        NUMERIC(10,2) NOT NULL,
+    PRIMARY KEY (airline_code, flight_number, flight_date, class),
+    FOREIGN KEY (airline_code, flight_number, flight_date)
+        REFERENCES Flight(airline_code, flight_number, flight_date)
+        ON UPDATE CASCADE ON DELETE CASCADE,
+    CONSTRAINT ck_price_class  CHECK (class IN ('Economy','First')),
+    CONSTRAINT ck_price_amount CHECK (amount > 0)
+);
+
+CREATE TABLE Booking (
+    booking_id     SERIAL       PRIMARY KEY,
+    booking_date   DATE         NOT NULL DEFAULT CURRENT_DATE,
+    customer_email VARCHAR(254) NOT NULL REFERENCES Customer(email)
+                                ON UPDATE CASCADE ON DELETE CASCADE
+);
+
+CREATE TABLE Booking_flight (
+    booking_id    INTEGER    NOT NULL REFERENCES Booking(booking_id)
+                              ON UPDATE CASCADE ON DELETE CASCADE,
+    airline_code  CHAR(2)    NOT NULL,
+    flight_number INTEGER    NOT NULL,
+    flight_date   DATE       NOT NULL,
+    class         VARCHAR(7) NOT NULL,
+    card_number   VARCHAR(19) NOT NULL REFERENCES CreditCard(card_number)
+                              ON UPDATE CASCADE ON DELETE RESTRICT,
+    PRIMARY KEY (booking_id, airline_code, flight_number, flight_date),
+    FOREIGN KEY (airline_code, flight_number, flight_date, class)
+        REFERENCES Price(airline_code, flight_number, flight_date, class)
+        ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT ck_bf_class CHECK (class IN ('Economy','First'))
+);
+
+-- created indexes for the connection search and the foreign-key joins.
+CREATE INDEX idx_flight_departure   ON Flight(departure_airport, flight_date);
+CREATE INDEX idx_flight_destination ON Flight(destination_airport, flight_date);
+CREATE INDEX idx_flight_airline     ON Flight(airline_code);
+CREATE INDEX idx_bf_flight          ON Booking_flight(airline_code, flight_number, flight_date);
+CREATE INDEX idx_bf_card            ON Booking_flight(card_number);
+CREATE INDEX idx_booking_customer   ON Booking(customer_email);
+CREATE INDEX idx_cc_customer        ON CreditCard(customer_email);
+
+-- created VIEW: seats left per (flight, class). Used by search and booking when finding flights
+CREATE VIEW available_seats AS
+SELECT f.airline_code, f.flight_number, f.flight_date, p.class,
+       CASE p.class WHEN 'First'   THEN f.first_capacity
+                    WHEN 'Economy' THEN f.economy_capacity END
+       - COUNT(bf.booking_id) AS seats_left
+FROM Flight f
+JOIN Price p ON (p.airline_code,p.flight_number,p.flight_date)=
+                (f.airline_code,f.flight_number,f.flight_date)
+LEFT JOIN Booking_flight bf
+       ON (bf.airline_code,bf.flight_number,bf.flight_date,bf.class)=
+          (f.airline_code,f.flight_number,f.flight_date,p.class)
+GROUP BY f.airline_code,f.flight_number,f.flight_date,p.class,
+         f.first_capacity,f.economy_capacity;
+
