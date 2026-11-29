@@ -165,3 +165,4 @@ def run(conn, email):
     cls = choose_row(classes, lambda x: x, "Book which class (0=cancel): ")
     if cls:
         booking.book(conn, email, chosen, cls)
+

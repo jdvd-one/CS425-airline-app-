@@ -184,3 +184,4 @@ def delete_card(conn, email):
     except Exception as e:
         conn.rollback()
         print("Could not delete (is it used on a booking?):", _err(e))
+

@@ -32,3 +32,4 @@ def register(conn):
     except Exception as e:
         conn.rollback()
         print("Registration failed:", _err(e))
+

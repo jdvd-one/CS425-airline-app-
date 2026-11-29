@@ -60,3 +60,4 @@ def cancel_booking(conn, email):
     except Exception as e:
         conn.rollback()
         print("Cancel failed:", _err(e))
+

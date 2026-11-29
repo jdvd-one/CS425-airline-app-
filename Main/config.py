@@ -8,3 +8,4 @@ DB = dict(
     user="postgres",
     password="",
 )
+

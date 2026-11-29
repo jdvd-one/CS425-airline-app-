@@ -46,5 +46,7 @@ def main():
     conn.close()
     print("Goodbye. Have a nice day!")
 
+if __name__ == "__main__":
+    main()
 
-#done with main for now
+    

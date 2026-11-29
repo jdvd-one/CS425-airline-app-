@@ -36,3 +36,4 @@ def choose_row(rows, render, prompt="Choose a number (0 = cancel): "):
         if s.isdigit() and 1 <= int(s) <= len(rows):
             return rows[int(s) - 1]
         print("  invalid choice")
+
