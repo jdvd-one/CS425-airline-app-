@@ -1,3 +1,4 @@
+-- start by clearing the database of all tables and views
 DROP VIEW  IF EXISTS available_seats CASCADE;
 DROP TABLE IF EXISTS Booking_flight CASCADE;
 DROP TABLE IF EXISTS Booking        CASCADE;
@@ -9,6 +10,7 @@ DROP TABLE IF EXISTS Customer       CASCADE;
 DROP TABLE IF EXISTS Airline        CASCADE;
 DROP TABLE IF EXISTS Airport        CASCADE;
 
+--below creates the tables and views for the airline database, including constraints
 CREATE TABLE Airport (
     iata_location CHAR(3)      PRIMARY KEY,
     name          VARCHAR(100) NOT NULL,
@@ -28,10 +30,12 @@ CREATE TABLE Customer (
     email        VARCHAR(254) PRIMARY KEY,
     name         VARCHAR(100) NOT NULL,
     home_airport CHAR(3)      NOT NULL REFERENCES Airport(iata_location)
+                               ON UPDATE CASCADE ON DELETE RESTRICT
 );
 
 CREATE TABLE Address (
     customer_email VARCHAR(254) NOT NULL REFERENCES Customer(email)
+                                ON UPDATE CASCADE ON DELETE CASCADE,
     address_id     INTEGER      NOT NULL,
     street         VARCHAR(120) NOT NULL,
     city           VARCHAR(60)  NOT NULL,
@@ -47,12 +51,16 @@ CREATE TABLE CreditCard (
     customer_email     VARCHAR(254) NOT NULL REFERENCES Customer(email)
                                     ON UPDATE CASCADE ON DELETE CASCADE,
     billing_address_id INTEGER      NOT NULL,
+    -- composite FK: the billing address must be one of THIS customer's addresses.
+    -- ON DELETE RESTRICT => a billing address cannot be deleted while a card uses it.
     FOREIGN KEY (customer_email, billing_address_id)
         REFERENCES Address(customer_email, address_id)
+        ON UPDATE CASCADE ON DELETE RESTRICT
 );
 
 CREATE TABLE Flight (
     airline_code        CHAR(2)   NOT NULL REFERENCES Airline(code)
+                                   ON UPDATE CASCADE ON DELETE RESTRICT,
     flight_number       INTEGER   NOT NULL,
     flight_date         DATE      NOT NULL,
     departure_airport   CHAR(3)   NOT NULL REFERENCES Airport(iata_location),
@@ -105,7 +113,7 @@ CREATE TABLE Booking_flight (
     CONSTRAINT ck_bf_class CHECK (class IN ('Economy','First'))
 );
 
--- created indexes for the connection search and the foreign-key joins.
+--indexes for the connection search and the foreign-key joins.
 CREATE INDEX idx_flight_departure   ON Flight(departure_airport, flight_date);
 CREATE INDEX idx_flight_destination ON Flight(destination_airport, flight_date);
 CREATE INDEX idx_flight_airline     ON Flight(airline_code);
@@ -114,7 +122,10 @@ CREATE INDEX idx_bf_card            ON Booking_flight(card_number);
 CREATE INDEX idx_booking_customer   ON Booking(customer_email);
 CREATE INDEX idx_cc_customer        ON CreditCard(customer_email);
 
--- created VIEW: seats left per (flight, class). Used by search and booking when finding flights
+-- VIEW: seats left per (flight, class). Used by search and booking.
+--view
+--viewing seats that are left per flight/class.
+--used by search and booking
 CREATE VIEW available_seats AS
 SELECT f.airline_code, f.flight_number, f.flight_date, p.class,
        CASE p.class WHEN 'First'   THEN f.first_capacity
@@ -129,3 +140,91 @@ LEFT JOIN Booking_flight bf
 GROUP BY f.airline_code,f.flight_number,f.flight_date,p.class,
          f.first_capacity,f.economy_capacity;
 
+--below this are going to be specific rules that are enforced by triggers in the database 
+--these are important for maintaining data integrity and ensuring that 'logic' is followed in the database itself
+--here is what this does:
+--first-class price must exceed Economy price for the same flight.
+CREATE OR REPLACE FUNCTION trg_price_order() RETURNS TRIGGER AS $$
+DECLARE econ NUMERIC(10,2); frst NUMERIC(10,2);
+BEGIN
+    SELECT amount INTO econ FROM Price WHERE airline_code=NEW.airline_code
+       AND flight_number=NEW.flight_number AND flight_date=NEW.flight_date AND class='Economy';
+    SELECT amount INTO frst FROM Price WHERE airline_code=NEW.airline_code
+       AND flight_number=NEW.flight_number AND flight_date=NEW.flight_date AND class='First';
+    IF NEW.class='Economy' THEN econ:=NEW.amount; ELSE frst:=NEW.amount; END IF;
+    IF econ IS NOT NULL AND frst IS NOT NULL AND frst<=econ THEN
+        RAISE EXCEPTION 'First price (%) must be greater than Economy price (%) for flight % % on %',
+            frst, econ, NEW.airline_code, NEW.flight_number, NEW.flight_date;
+    END IF;
+    RETURN NEW;
+END; $$ LANGUAGE plpgsql;
+CREATE TRIGGER trg_price_order BEFORE INSERT OR UPDATE ON Price
+    FOR EACH ROW EXECUTE FUNCTION trg_price_order();
+
+--here is what this does:
+--no overbooking: bookings per flight+class <= capacity.
+CREATE OR REPLACE FUNCTION trg_capacity() RETURNS TRIGGER AS $$
+DECLARE cap INTEGER; taken INTEGER;
+BEGIN
+    IF NEW.class='First' THEN
+        SELECT first_capacity   INTO cap FROM Flight WHERE airline_code=NEW.airline_code
+          AND flight_number=NEW.flight_number AND flight_date=NEW.flight_date;
+    ELSE
+        SELECT economy_capacity INTO cap FROM Flight WHERE airline_code=NEW.airline_code
+          AND flight_number=NEW.flight_number AND flight_date=NEW.flight_date;
+    END IF;
+    SELECT COUNT(*) INTO taken FROM Booking_flight WHERE airline_code=NEW.airline_code
+       AND flight_number=NEW.flight_number AND flight_date=NEW.flight_date AND class=NEW.class;
+    IF taken >= cap THEN
+        RAISE EXCEPTION '% class on flight % % (%) is fully booked (capacity %).',
+            NEW.class, NEW.airline_code, NEW.flight_number, NEW.flight_date, cap;
+    END IF;
+    RETURN NEW;
+END; $$ LANGUAGE plpgsql;
+CREATE TRIGGER trg_capacity BEFORE INSERT ON Booking_flight
+    FOR EACH ROW EXECUTE FUNCTION trg_capacity();
+
+--here is what this does:
+--he card used on a booking must belong to that booking's customer.
+CREATE OR REPLACE FUNCTION trg_card_owner() RETURNS TRIGGER AS $$
+DECLARE bo VARCHAR(254); co VARCHAR(254);
+BEGIN
+    SELECT customer_email INTO bo FROM Booking    WHERE booking_id = NEW.booking_id;
+    SELECT customer_email INTO co FROM CreditCard WHERE card_number = NEW.card_number;
+    IF bo <> co THEN
+        RAISE EXCEPTION 'Card % does not belong to the customer who made booking %.',
+            NEW.card_number, NEW.booking_id;
+    END IF;
+    RETURN NEW;
+END; $$ LANGUAGE plpgsql;
+CREATE TRIGGER trg_card_owner BEFORE INSERT OR UPDATE ON Booking_flight
+    FOR EACH ROW EXECUTE FUNCTION trg_card_owner();
+
+--here is what the following does:
+--every flight must have EXACTLY TWO prices (one Economy, one First).
+--deferred => flight + its two prices can be inserted together in one txn.
+CREATE OR REPLACE FUNCTION trg_flight_two_prices() RETURNS TRIGGER AS $$
+DECLARE a CHAR(2); n INTEGER; d DATE; cnt INTEGER; exists_f BOOLEAN;
+BEGIN
+    IF TG_TABLE_NAME='flight' THEN
+        a:=NEW.airline_code; n:=NEW.flight_number; d:=NEW.flight_date;
+    ELSIF TG_OP='DELETE' THEN
+        a:=OLD.airline_code; n:=OLD.flight_number; d:=OLD.flight_date;
+    ELSE
+        a:=NEW.airline_code; n:=NEW.flight_number; d:=NEW.flight_date;
+    END IF;
+    SELECT EXISTS(SELECT 1 FROM Flight WHERE airline_code=a AND flight_number=n
+                  AND flight_date=d) INTO exists_f;
+    IF NOT exists_f THEN RETURN NULL; END IF;
+    SELECT COUNT(*) INTO cnt FROM Price WHERE airline_code=a AND flight_number=n
+       AND flight_date=d AND class IN ('Economy','First');
+    IF cnt <> 2 THEN
+        RAISE EXCEPTION 'Flight % % on % must have exactly two prices (one Economy, one First); found %.',
+            a, n, d, cnt;
+    END IF;
+    RETURN NULL;
+END; $$ LANGUAGE plpgsql;
+CREATE CONSTRAINT TRIGGER trg_two_prices_on_flight AFTER INSERT ON Flight
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION trg_flight_two_prices();
+CREATE CONSTRAINT TRIGGER trg_two_prices_on_price  AFTER INSERT OR UPDATE OR DELETE ON Price
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION trg_flight_two_prices();
