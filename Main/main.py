@@ -1,8 +1,8 @@
 import sys
 import psycopg2
 import config
-#import the other files: accounts, bookings, etc. after completion
-#add in an additional file that connects --> will host things like the name and such and will keep main from being too crowded. can add 
+from helpers import clear, logo, pause
+import accounts, profile, search, bookings
 
 def connect():
     try:
