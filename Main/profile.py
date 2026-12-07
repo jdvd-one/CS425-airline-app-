@@ -161,3 +161,4 @@ def delete_card(conn, email):
         _write(conn, "DELETE FROM CreditCard WHERE card_number=%s AND customer_email=%s",
                (pick[0], email), "Deleted.",
                "Could not delete (is it used on a booking?):")
+        

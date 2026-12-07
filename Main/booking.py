@@ -44,3 +44,4 @@ def book(conn, email, connection, seat_class):
     except Exception as e:
         conn.rollback()           # a mid-way failure cancels the whole booking
         print("Booking failed:", _err(e))
+        
