@@ -5,7 +5,7 @@ DB = dict(
     host="localhost",
     port=5432,
     dbname="airline",
-    user="postgres",
+    user="ethanskorodin",
     password="1234",
 )
 
