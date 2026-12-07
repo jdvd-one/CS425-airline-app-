@@ -11,23 +11,30 @@ INSERT INTO Airline (code, name, country_of_origin) VALUES
     ('AA','American Airlines','USA'),
     ('DL','Delta Air Lines','USA');
 
--- Flights (all 2026-12-01 unless noted). first_capacity, economy_capacity last.
+-- Flights.  Columns: code, number, date, dep, dest, dep_time, arr_time, first_cap, econ_cap
 INSERT INTO Flight VALUES
-    ('AA',101,'2026-12-01','ORD','ATL','2026-12-01 08:00','2026-12-01 10:30', 1,50),
-    ('AA',202,'2026-12-01','ATL','JFK','2026-12-01 11:30','2026-12-01 13:30',10,50),
-    ('AA',404,'2026-12-01','ATL','JFK','2026-12-01 10:40','2026-12-01 12:40',10,50), -- 10-min layover: INVALID
-    ('AA',707,'2026-12-01','ATL','JFK','2026-12-01 13:00','2026-12-01 15:00',10,50), -- 2.5h layover: VALID, pricier
-    ('DL',303,'2026-12-01','ORD','LAX','2026-12-01 09:00','2026-12-01 11:00', 5,50);
+    -- Outbound 2026-12-01
+    ('AA',101 ,'2026-12-01','ORD','ATL','2026-12-01 08:00','2026-12-01 10:30', 1,50),
+    ('AA',202 ,'2026-12-01','ATL','JFK','2026-12-01 11:30','2026-12-01 13:30',10,50),
+    ('AA',404 ,'2026-12-01','ATL','JFK','2026-12-01 10:40','2026-12-01 12:40',10,50), -- 10-min layover: INVALID
+    ('AA',707 ,'2026-12-01','ATL','JFK','2026-12-01 13:00','2026-12-01 15:00',10,50),
+    ('AA',909 ,'2026-12-01','ATL','LAX','2026-12-01 11:30','2026-12-01 14:00',10,50), -- 2-stop leg 2
+    ('AA',1010,'2026-12-01','LAX','JFK','2026-12-01 15:00','2026-12-01 23:00',10,50), -- 2-stop leg 3
+    -- Return 2026-12-05
+    ('AA',301 ,'2026-12-05','JFK','ATL','2026-12-05 08:00','2026-12-05 10:30', 5,50),
+    ('AA',302 ,'2026-12-05','ATL','ORD','2026-12-05 11:30','2026-12-05 12:45', 5,50);
 
 -- Two prices per flight (First > Economy).
 INSERT INTO Price VALUES
-    ('AA',101,'2026-12-01','Economy',120),('AA',101,'2026-12-01','First',400),
-    ('AA',202,'2026-12-01','Economy',150),('AA',202,'2026-12-01','First',500),
-    ('AA',404,'2026-12-01','Economy',150),('AA',404,'2026-12-01','First',500),
-    ('AA',707,'2026-12-01','Economy',200),('AA',707,'2026-12-01','First',650),
-    ('DL',303,'2026-12-01','Economy',180),('DL',303,'2026-12-01','First',550);
+    ('AA',101 ,'2026-12-01','Economy',120),('AA',101 ,'2026-12-01','First',400),
+    ('AA',202 ,'2026-12-01','Economy',150),('AA',202 ,'2026-12-01','First',500),
+    ('AA',404 ,'2026-12-01','Economy',150),('AA',404 ,'2026-12-01','First',500),
+    ('AA',707 ,'2026-12-01','Economy',170),('AA',707 ,'2026-12-01','First',650),
+    ('AA',909 ,'2026-12-01','Economy',160),('AA',909 ,'2026-12-01','First',520),
+    ('AA',1010,'2026-12-01','Economy',220),('AA',1010,'2026-12-01','First',700),
+    ('AA',301 ,'2026-12-05','Economy',150),('AA',301 ,'2026-12-05','First',500),
+    ('AA',302 ,'2026-12-05','Economy',130),('AA',302 ,'2026-12-05','First',450);
 
--- these are test customers, each with one address and one card.
 INSERT INTO Customer (email, name, home_airport) VALUES
     ('alice@test.com','Alice Alpha','ORD'),
     ('bob@test.com','Bob Beta','JFK');
@@ -40,7 +47,7 @@ INSERT INTO CreditCard VALUES
     ('4111111111111111','Alice Alpha','alice@test.com',1),
     ('4222222222222222','Bob Beta','bob@test.com',1);
 
--- adding in one existing booking so "My bookings" has data to test with specifically for alice (Alice, AA101 Economy).
+-- One existing booking so "My bookings" has data on day one (Alice, AA101 Economy).
 INSERT INTO Booking (customer_email) VALUES ('alice@test.com');          -- booking_id = 1
 INSERT INTO Booking_flight VALUES (1,'AA',101,'2026-12-01','Economy','4111111111111111');
 
