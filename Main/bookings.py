@@ -23,15 +23,22 @@ def menu(conn, email):
 
 def list_bookings(conn, email):
     """CRUD: RETRIEVE  (grouped by booking)"""
-    with conn.cursor() as cur:
-        cur.execute("""SELECT b.booking_id, b.booking_date,
+    try:
+        with conn.cursor() as cur:
+            cur.execute("""SELECT b.booking_id, b.booking_date,
                               bf.airline_code, bf.flight_number, bf.flight_date, bf.class
                        FROM Booking b
                        JOIN Booking_flight bf ON bf.booking_id = b.booking_id
                        WHERE b.customer_email = %s
                        ORDER BY b.booking_id, bf.flight_date, bf.flight_number""",
                     (email,))
-        rows = cur.fetchall()
+            rows = cur.fetchall()
+
+    except Exception as e:
+        conn.rollback()
+        print("Unable to retrieve bookings:", err(e))
+        return []
+        
     if not rows:
         print("  (no bookings)")
         return []
