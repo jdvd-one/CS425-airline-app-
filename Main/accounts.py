@@ -23,6 +23,12 @@ def login(conn):
             return email
         print("No customer with that email — register first (option 1).")
         return None
+        
+    except Exception as e:
+        conn.rollback()
+        print("Login failed:", _err(e))
+        return None
+    
     except psycopg2.Error as e:
         conn.rollback()
         print("Login failed:", _err(e))
@@ -57,6 +63,10 @@ def register(conn):
             )
         conn.commit()
         print(f"Registered {email}. You can now log in.")
+
+    except Exception as e:
+        conn.rollback()
+        print("Registration failed:", _err(e))
     
     except psycopg2.errors.UniqueViolation:
         conn.rollback()
