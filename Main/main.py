@@ -1,7 +1,7 @@
 import sys
 import psycopg2
 import config
-from helpers import clear, logo, pause
+from main2 import clear, logo, pause
 import accounts, profile, search, bookings
 
 def connect():
