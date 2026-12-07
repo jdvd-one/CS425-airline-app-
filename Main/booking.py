@@ -2,6 +2,7 @@
 from main2 import choose_row
 
 
+#pulls the primary message out of a psycopg2 error if it occurs
 def _err(e):
     return getattr(getattr(e, "diag", None), "message_primary", None) or str(e).strip()
 
@@ -18,6 +19,12 @@ def book(conn, email, connection, seat_class):
         return
     card = choose_row(cards, lambda c: f"{c[0]} ({c[1]})", "Pay with (0=cancel): ")
     if not card:
+        return
+
+    #last chance to back out before anything is written (kept from the old book_flight)
+    answer = input(f"Confirm {seat_class} booking, paid with {card[0]}? (y/n): ")
+    if answer.strip().lower() not in ("y", "yes"):
+        print("Booking cancelled.")
         return
 
     try:
@@ -37,4 +44,3 @@ def book(conn, email, connection, seat_class):
     except Exception as e:
         conn.rollback()           # a mid-way failure cancels the whole booking
         print("Booking failed:", _err(e))
-
