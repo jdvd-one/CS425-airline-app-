@@ -1,4 +1,5 @@
 #this is to register and log in users, and to handle errors
+import psycopg2
 
 #pulls the primary message out of a psycopg2 error if it occurs
 def _err(e):
@@ -49,7 +50,7 @@ def login(conn):
     if row:
         print(f"Welcome back, {row[0]}.")
         return email
-    print("No customer with that email, please register first (option 1).")
+    print("No customer with that email — register first (option 1).")
     return None
 
 
@@ -58,6 +59,22 @@ def register(conn):
     email = input("Email: ").strip()
     name = input("Name: ").strip()
     home = input("Home airport (3-letter IATA): ").strip().upper()
+
+    if not email or not name or not home:
+        print("All fields are required to register an account.")
+        return
+    # Prevents user from leaving any fields empty while registering     
+
+    if @ not in email:
+        print ("Invalid email address.")
+        return
+    # Prevents user from entering an invalid email address while registering
+
+    if len(home) != 3:
+        print ("Invalid airport code. The home airport you register with your account must be 3 letters long.")
+        return
+    # Prevents user from entering an invalid home airport code while registering
+    
     try:
         with conn.cursor() as cur:
             cur.execute(
@@ -66,6 +83,8 @@ def register(conn):
             )
         conn.commit()
         print(f"Registered {email}. You can now log in.")
+
     except Exception as e:
         conn.rollback()
         print("Registration failed:", _err(e))
+
