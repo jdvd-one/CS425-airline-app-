@@ -12,6 +12,7 @@ def login(conn):
     if not email:
         print("Email cannot be empty")
         return None
+    # Prevents the user to input an email address when logging into an account
 
     try:   
         with conn.cursor() as cur:
@@ -36,14 +37,17 @@ def register(conn):
     if not email or not name or not home:
         print("All fields are required to register an account.")
         return
+    # Prevents user from leaving any fields empty while registering     
 
     if @ not in email:
         print ("Invalid email address.")
         return
+    # Prevents user from entering an invalid email address while registering
 
     if len(home) != 3:
         print ("Invalid airport code. The home airport you register with your account must be 3 letters long.")
         return
+    # Prevents user from entering an invalid home airport code while registering
     
     try:
         with conn.cursor() as cur:
@@ -53,6 +57,12 @@ def register(conn):
             )
         conn.commit()
         print(f"Registered {email}. You can now log in.")
+    
+    except psycopg2.errors.UniqueViolation:
+        conn.rollback()
+        print("An account with that email already exists. Please use a different email.")
+    # Prevents the existence of two accounts with the same email address in the database
+    
     except psycopg2.Error as e:
         conn.rollback()
         print("Registration failed:", _err(e))
