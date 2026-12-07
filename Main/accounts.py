@@ -18,6 +18,9 @@ def login(conn):
         with conn.cursor() as cur:
             cur.execute("SELECT name FROM Customer WHERE email = %s", (email,))
             row = cur.fetchone() 
+
+        conn.commit()
+            
         if row:
             print(f"Welcome back, {row[0]}.")
             return email
