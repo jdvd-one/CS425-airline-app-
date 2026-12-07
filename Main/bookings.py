@@ -65,7 +65,7 @@ def cancel_booking(conn, email):
     except Exception as e:
         conn.rollback()
         print("Cancel failed:", _err(e))
-    except psychopg2.Error as e:
+    except psycopg2.Error as e:
         conn.rollback()
         print("Cancel failed:", _err(e))
         # Catches database errors
