@@ -6,6 +6,6 @@ DB = dict(
     port=5432,
     dbname="airline",
     user="postgres",
-    password="",
+    password="1234",
 )
 
