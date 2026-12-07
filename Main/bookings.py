@@ -1,4 +1,6 @@
 #this one is to actually view and book
+import psycopg2
+
 from itertools import groupby
 from main2 import choose_row
 
@@ -9,11 +11,14 @@ def _err(e):
 
 def menu(conn, email):
     while True:
-        print("\n  My bookings:  a) list  b) cancel  0) back")
+        print("\n  My bookings:  \n a) list  \n b) cancel  \n 0) back")
         c = input("  > ").strip().lower()
         if   c == "a": list_bookings(conn, email)
         elif c == "b": cancel_booking(conn, email)
         elif c == "0": return
+        else:
+            print("That is not a valid option. Please select one of the following options: \n a) list \n b) cancel \n 0) back ")
+            # Prevents the user from choosing anything other than option 'a', 'b', or '0'
 
 
 def list_bookings(conn, email):
@@ -60,4 +65,8 @@ def cancel_booking(conn, email):
     except Exception as e:
         conn.rollback()
         print("Cancel failed:", _err(e))
+    except psychopg2.Error as e:
+        conn.rollback()
+        print("Cancel failed:", _err(e))
+        # Catches database errors
 
